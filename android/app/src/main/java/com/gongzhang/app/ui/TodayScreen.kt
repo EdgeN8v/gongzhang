@@ -237,6 +237,7 @@ private fun EntryDialog(vm: Vm, kind: String, existing: Entry?, onDismiss: () ->
         if (kind != "other" && kind != "hired") {
             Muted(when (kind) { "overtime" -> "给谁"; "repair" -> "哪辆车（可不选）"; else -> "哪辆车" })
             Chips(pool.map { it.id as Int? to it.name }, rid, { vm.reorder(it.filterNotNull()) }) { rid = if (kind == "repair" && rid == it) null else it }
+            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outline)
         }
         if (kind == "fuel") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NumField("加了多少升", qty, { qty = it; recalc() }, Modifier.weight(1f))
@@ -275,6 +276,7 @@ private fun HaulDialog(vm: Vm, existing: Haul?, onDismiss: () -> Unit) {
     ) {
         Muted("哪辆车")
         if (vehicles.isEmpty()) Muted("还没有车辆，请先在「人员车辆」里添加车牌") else Chips(vehicles.map { it.id as Int? to it.name }, rid, { vm.reorder(it.filterNotNull()) }) { rid = it }
+        HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.outline)
         NumField("几车", trips, { trips = it }, Modifier.fillMaxWidth(), decimal = false)
         if (n == 0) NumField("吨数（合计）", legacyTons, { legacyTons = it }, Modifier.fillMaxWidth())
         else {

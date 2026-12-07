@@ -29,6 +29,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -124,26 +125,34 @@ fun <T> Chips(options: List<Pair<T, String>>, selected: T?, onReorder: ((List<T>
     }
 }
 
-private val FieldShape = RoundedCornerShape(16.dp)
-
-/** Soft filled boxes like the pick buttons, the label inside; no underline. */
+/** A soft rounded box with its small label always on top, typed or not, so nothing jumps around. */
 @Composable
-private fun fieldColors() = TextFieldDefaults.colors(
-    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant, focusedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-    unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent,
-)
+private fun BoxField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier, keyboard: KeyboardOptions) {
+    var focused by remember { mutableStateOf(false) }
+    BasicTextField(
+        value = value, onValueChange = onChange, singleLine = true, keyboardOptions = keyboard,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 20.sp, color = MaterialTheme.colorScheme.onSurface),
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), modifier = modifier.onFocusChanged { focused = it.isFocused },
+        decorationBox = { inner ->
+            Column(
+                Modifier.clip(RoundedCornerShape(16.dp))
+                    .background(if (focused) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            ) {
+                Text(label, fontSize = 14.sp, maxLines = 1, color = if (focused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = .65f))
+                Box(Modifier.fillMaxWidth().heightIn(min = 28.dp), contentAlignment = Alignment.CenterStart) { inner() }
+            }
+        },
+    )
+}
 
 @Composable
 fun NumField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, decimal: Boolean = true) =
-    TextField(
-        value = value, onValueChange = { v -> onChange(v.filter { it.isDigit() || (decimal && it == '.') }) }, label = { Text(label) }, singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
-        textStyle = MaterialTheme.typography.bodyLarge, modifier = modifier, shape = FieldShape, colors = fieldColors(),
-    )
+    BoxField(label, value, { v -> onChange(v.filter { it.isDigit() || (decimal && it == '.') }) }, modifier, KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number))
 
 @Composable
 fun TextField2(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier.fillMaxWidth()) =
-    TextField(value = value, onValueChange = onChange, label = { Text(label) }, singleLine = true, textStyle = MaterialTheme.typography.bodyLarge, modifier = modifier, shape = FieldShape, colors = fieldColors())
+    BoxField(label, value, onChange, modifier, KeyboardOptions.Default)
 
 /** A form in a dialog: scrollable body, big save button, optional delete. */
 @Composable
