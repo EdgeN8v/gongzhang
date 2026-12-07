@@ -51,7 +51,7 @@ fun TodayScreen(vm: Vm) {
             Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { vm.date = LocalDate.parse(vm.date).minusDays(1).toString() }, modifier = Modifier.size(52.dp)) { Icon(Icons.Filled.KeyboardArrowLeft, "前一天", modifier = Modifier.size(30.dp)) }
-                    Column(Modifier.weight(1f).clickable { pickDate(context, vm.date) { vm.date = it } }, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.weight(1f).clickable { pickDate(vm.date) { vm.date = it } }, horizontalAlignment = Alignment.CenterHorizontally) {
                         val rel = when (vm.date) { today -> " · 今天"; LocalDate.parse(today).minusDays(1).toString() -> " · 昨天"; else -> "" }
                         Text("${cnDate(vm.date)} ${weekOf(vm.date)}$rel ▾", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     }

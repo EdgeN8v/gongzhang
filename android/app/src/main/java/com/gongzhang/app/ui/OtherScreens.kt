@@ -90,9 +90,9 @@ fun ReportScreen(vm: Vm) {
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { pickDate(context, vm.rangeFrom) { vm.setRange(it, vm.rangeTo) } }) { Text("${cnDate(vm.rangeFrom)} ▾", fontSize = 17.sp) }
+                TextButton(onClick = { pickDate(vm.rangeFrom) { vm.setRange(it, vm.rangeTo) } }) { Text("${cnDate(vm.rangeFrom)} ▾", fontSize = 17.sp) }
                 Muted("至")
-                TextButton(onClick = { pickDate(context, vm.rangeTo) { vm.setRange(vm.rangeFrom, it) } }) { Text("${cnDate(vm.rangeTo)} ▾", fontSize = 17.sp) }
+                TextButton(onClick = { pickDate(vm.rangeTo) { vm.setRange(vm.rangeFrom, it) } }) { Text("${cnDate(vm.rangeTo)} ▾", fontSize = 17.sp) }
             }
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {

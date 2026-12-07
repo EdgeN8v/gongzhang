@@ -1,7 +1,5 @@
 package com.gongzhang.app.ui
 
-import android.app.DatePickerDialog
-import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -31,6 +29,20 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.window.Dialog
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import java.time.YearMonth
 
 val Brand = Color(0xFF1F5F8B)
 private val BrandDark = Color(0xFF4A9BD1)
@@ -48,7 +60,10 @@ fun GzTheme(content: @Composable () -> Unit) {
             bodyLarge = base.bodyLarge.copy(fontSize = 18.sp), bodyMedium = base.bodyMedium.copy(fontSize = 16.sp),
             bodySmall = base.bodySmall.copy(fontSize = 14.sp), titleMedium = base.titleMedium.copy(fontSize = 19.sp, fontWeight = FontWeight.SemiBold),
         ),
-        content = content,
+        content = {
+            content()
+            datePick?.let { (current, onPicked) -> DateDialog(current, onPicked) { datePick = null } }
+        },
     )
 }
 
@@ -134,9 +149,55 @@ fun FormDialog(
     )
 }
 
-fun pickDate(context: Context, current: String, onPicked: (String) -> Unit) {
-    val d = LocalDate.parse(current)
-    DatePickerDialog(context, { _, y, m, day -> onPicked(LocalDate.of(y, m + 1, day).toString()) }, d.year, d.monthValue - 1, d.dayOfMonth).show()
+private var datePick by mutableStateOf<Pair<String, (String) -> Unit>?>(null)
+
+/** Opens the app's own calendar (drawn by GzTheme). */
+fun pickDate(current: String, onPicked: (String) -> Unit) { datePick = current to onPicked }
+
+/** One tap on a day picks it and closes. Weeks start on Monday. */
+@Composable
+private fun DateDialog(current: String, onPicked: (String) -> Unit, onDismiss: () -> Unit) {
+    val chosen = LocalDate.parse(current)
+    val today = LocalDate.now()
+    var month by remember(current) { mutableStateOf(YearMonth.from(chosen)) }
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { month = month.minusMonths(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "上个月", Modifier.size(32.dp)) }
+                    Text("${month.year}年${month.monthValue}月", fontSize = 21.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+                    IconButton(onClick = { month = month.plusMonths(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "下个月", Modifier.size(32.dp)) }
+                }
+                Row(Modifier.padding(top = 8.dp, bottom = 4.dp)) {
+                    "一二三四五六日".forEach { Muted("$it", Modifier.weight(1f).wrapContentWidth()) }
+                }
+                val lead = month.atDay(1).dayOfWeek.value - 1
+                // Always six rows, so the buttons do not jump when the month changes.
+                repeat(6) { week ->
+                    Row {
+                        repeat(7) { col ->
+                            val n = week * 7 + col - lead + 1
+                            Box(Modifier.weight(1f).height(46.dp), contentAlignment = Alignment.Center) {
+                                if (n in 1..month.lengthOfMonth()) {
+                                    val day = month.atDay(n)
+                                    Box(
+                                        Modifier.size(42.dp).clip(CircleShape)
+                                            .background(if (day == chosen) MaterialTheme.colorScheme.primary else if (day == today) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
+                                            .clickable { onPicked(day.toString()); onDismiss() },
+                                        contentAlignment = Alignment.Center,
+                                    ) { Text("$n", fontSize = 18.sp, color = if (day == chosen) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface) }
+                                }
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = { onPicked(today.toString()); onDismiss() }) { Text("今天", fontSize = 18.sp) }
+                    TextButton(onClick = onDismiss) { Text("取消", fontSize = 18.sp) }
+                }
+            }
+        }
+    }
 }
 
 fun fmtNum(d: Double): String = if (d == d.toLong().toDouble()) d.toLong().toString() else d.toString()
