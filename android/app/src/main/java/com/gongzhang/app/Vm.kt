@@ -59,7 +59,7 @@ class Vm(app: Application) : AndroidViewModel(app) {
 
     val syncText by derivedStateOf {
         when {
-            pending.isNotEmpty() && (offline || !syncing) -> (if (offline) "离线 · " else "") + "${pending.size} 条待上传"
+            pending.isNotEmpty() && (offline || !syncing) -> (if (offline) "离线 · " else "") + "${pending.size} 条" + if (rejected > 0) "没传上去" else "待上传"
             syncing -> "同步中…"
             offline -> "离线，显示的是手机里的数据"
             lastSync != null -> "已同步 $lastSync"
@@ -70,6 +70,12 @@ class Vm(app: Application) : AndroidViewModel(app) {
     // ---- sync
 
     private val mutex = Mutex()
+    private var rejected by mutableStateOf(0)
+
+    /** What an op changes: a newer op for the same thing replaces the queued one. */
+    private fun opKey(op: JSONObject) = op.getString("op").removeSuffix("_del") + "|" + op.optString("uid").ifEmpty { op.optString("date") + "|" + op.optInt("resource_id") }
+
+    private suspend fun push(ops: List<JSONObject>) = Api.obj(ctx, "POST", "/push", JSONObject().put("ops", JSONArray(ops))).optInt("skipped")
     private var debounce: Job? = null
 
     init {
@@ -98,8 +104,10 @@ class Vm(app: Application) : AndroidViewModel(app) {
             try {
                 val batch = pending
                 if (batch.isNotEmpty()) {
-                    Api.obj(ctx, "POST", "/push", JSONObject().put("ops", JSONArray(batch)))
-                    pending = pending.drop(batch.size)
+                    // The server skips what it cannot take and only says how many: find which, and keep those queued.
+                    val bad = if (push(batch) > 0) batch.filter { push(listOf(it)) > 0 } else emptyList()
+                    pending = pending.filterNot { p -> batch.any { it === p } && bad.none { it === p } }
+                    rejected = bad.size
                     persist()
                 }
                 var fresh = Replica.fromJson(Api.obj(ctx, "GET", "/dump"))
@@ -127,7 +135,7 @@ class Vm(app: Application) : AndroidViewModel(app) {
     }
 
     private fun change(vararg ops: JSONObject) {
-        for (op in ops) { replica = applyOp(replica, op); pending = pending + op }
+        for (op in ops) { replica = applyOp(replica, op); pending = pending.filterNot { opKey(it) == opKey(op) } + op }
         persist()
         debounce?.cancel()
         debounce = viewModelScope.launch { delay(700); withContext(NonCancellable) { sync() } }
