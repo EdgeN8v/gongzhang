@@ -158,7 +158,9 @@ fun PeopleScreen(vm: Vm) {
     Column(Modifier.fillMaxSize()) {
         PageHeader("人员和车辆") { TextButton(onClick = { adding = true }) { Text("＋ 添加", fontSize = 17.sp) } }
         PullRefresh(vm, Modifier.weight(1f)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val scroll = rememberScrollState()
+        androidx.compose.runtime.CompositionLocalProvider(LocalDragScroll provides scroll) {
+        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(query, { query = it }, placeholder = { Text("搜索名字或工种") }, singleLine = true, textStyle = MaterialTheme.typography.bodyLarge, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth(),
                 trailingIcon = { if (query.isNotEmpty()) TextButton(onClick = { query = "" }) { Text("清除") } })
             val staff = vm.res.filter { it.active && !it.isVehicle }
@@ -196,6 +198,7 @@ fun PeopleScreen(vm: Vm) {
             }
             if (shown.isEmpty()) Muted(if (vm.res.isEmpty()) "还没有人员和车辆，点右上的「添加」。" else "没有找到「$q」")
             Spacer(Modifier.height(8.dp))
+        }
         }
         }
     }

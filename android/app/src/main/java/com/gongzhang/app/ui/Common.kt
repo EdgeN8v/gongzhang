@@ -29,6 +29,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
+import androidx.compose.ui.zIndex
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -110,7 +112,7 @@ fun <T> Chips(options: List<Pair<T, String>>, selected: T?, onReorder: ((List<T>
     val columns = if (options.all { it.second.length <= 4 }) 3 else 2
     Column(if (onReorder != null) Modifier.dragArea(drag, onReorder) else Modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         drag.keys.mapNotNull { k -> names[k]?.let { k to it } }.chunked(columns).forEach { line ->
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.zIndex(if (line.any { drag.onTop(it.first) }) 1f else 0f).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 line.forEach { (key, label) ->
                     val on = key == selected
                     Surface(
@@ -163,7 +165,12 @@ fun FormDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() } },
+        text = {
+            val scroll = rememberScrollState()
+            CompositionLocalProvider(LocalDragScroll provides scroll) {
+                Column(Modifier.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+            }
+        },
         confirmButton = {
             // Two tidy lines instead of letting the buttons wrap: the main actions, then delete / cancel.
             Column(Modifier.fillMaxWidth()) {
