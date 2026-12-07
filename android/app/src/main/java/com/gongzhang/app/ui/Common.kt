@@ -101,13 +101,23 @@ fun BigButton(text: String, primary: Boolean = true, modifier: Modifier = Modifi
 fun AddButton(text: String, onClick: () -> Unit) =
     OutlinedButton(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(top = 6.dp)) { Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
 
-/** Tap-to-pick chips that wrap onto several lines (a vehicle list is too long for one row). */
-@OptIn(ExperimentalLayoutApi::class)
+/** Tap-to-pick buttons in an even grid: three to a row for short words (names), two for longer ones (vehicles). */
 @Composable
 fun <T> Chips(options: List<Pair<T, String>>, selected: T?, onPick: (T) -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        options.forEach { (key, label) ->
-            FilterChip(selected = key == selected, onClick = { onPick(key) }, label = { Text(label, fontSize = 16.sp) }, modifier = Modifier.heightIn(min = 44.dp))
+    val columns = if (options.all { it.second.length <= 4 }) 3 else 2
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.chunked(columns).forEach { line ->
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                line.forEach { (key, label) ->
+                    val on = key == selected
+                    Surface(
+                        onClick = { onPick(key) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp),
+                        color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    ) { Box(Modifier.padding(horizontal = 4.dp, vertical = 6.dp), contentAlignment = Alignment.Center) { Text(label, fontSize = 15.sp, textAlign = TextAlign.Center) } }
+                }
+                repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
+            }
         }
     }
 }
