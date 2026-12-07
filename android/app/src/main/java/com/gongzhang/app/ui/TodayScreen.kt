@@ -130,7 +130,7 @@ private fun AttendanceRows(d: Day, expanded: Boolean, onToggle: () -> Unit, open
     val here = d.att.filter { it.factor > 0 }
     val half = here.count { it.factor < 1 }
     val sub = "到 ${here.size} 人" + if (half > 0) " · 半天 $half 人" else ""
-    CategoryRow("出勤", sub.takeIf { here.isNotEmpty() }, if (here.isEmpty()) "0 人" else yuan(d.labor), expanded, onToggle, openList)
+    CategoryRow("出勤", sub.takeIf { here.isNotEmpty() }, if (here.isEmpty()) "" else yuan(d.labor), expanded, onToggle, openList)
     if (expanded) here.forEach { a -> Item(a.name, "", if (a.factor < 1) "半天" else "全天", openList) }
 }
 

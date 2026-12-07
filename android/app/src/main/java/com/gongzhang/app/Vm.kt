@@ -177,13 +177,13 @@ class Vm(app: Application) : AndroidViewModel(app) {
 
     // ---- 出勤
 
-    /** The roll-call list: factor per person (1 = whole day, 0.5 = half, 0 = absent). Only people whose state changed are queued. */
+    /** The roll-call list: factor per person (1 = whole day, 0.5 = half, 0 = absent). Only changes are queued: nobody gets a record until ticked. */
     fun saveAttendance(states: Map<Int, Double>) {
         val have = replica.att.filter { it.date == date }.associateBy { it.resourceId }
         val ops = states.mapNotNull { (id, factor) ->
             val r = replica.res.firstOrNull { it.id == id } ?: return@mapNotNull null
             val old = have[id]
-            if (old != null && old.factor == factor) null else Ops.att(date, id, factor, old?.rate ?: r.rate, old?.note.orEmpty())
+            if (factor == (old?.factor ?: 0.0)) null else Ops.att(date, id, factor, old?.rate ?: r.rate, old?.note.orEmpty())
         }
         if (ops.isNotEmpty()) change(*ops.toTypedArray())
     }
