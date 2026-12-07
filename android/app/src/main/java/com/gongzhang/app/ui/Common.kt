@@ -103,15 +103,17 @@ fun AddButton(text: String, onClick: () -> Unit) =
 
 /** Tap-to-pick buttons in an even grid: three to a row for short words (names), two for longer ones (vehicles). */
 @Composable
-fun <T> Chips(options: List<Pair<T, String>>, selected: T?, onPick: (T) -> Unit) {
+fun <T> Chips(options: List<Pair<T, String>>, selected: T?, onReorder: ((List<T>) -> Unit)? = null, onPick: (T) -> Unit) {
+    val drag = rememberDragOrder(options.map { it.first })
+    val names = options.toMap()
     val columns = if (options.all { it.second.length <= 4 }) 3 else 2
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.chunked(columns).forEach { line ->
+    Column(if (onReorder != null) Modifier.dragArea(drag, onReorder) else Modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        drag.keys.mapNotNull { k -> names[k]?.let { k to it } }.chunked(columns).forEach { line ->
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 line.forEach { (key, label) ->
                     val on = key == selected
                     Surface(
-                        onClick = { onPick(key) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp),
+                        onClick = { onPick(key) }, shape = RoundedCornerShape(10.dp), modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp).dragItem(drag, key),
                         color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                         contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                     ) { Box(Modifier.padding(horizontal = 4.dp, vertical = 6.dp), contentAlignment = Alignment.Center) { Text(label, fontSize = 15.sp, textAlign = TextAlign.Center) } }
@@ -122,17 +124,26 @@ fun <T> Chips(options: List<Pair<T, String>>, selected: T?, onPick: (T) -> Unit)
     }
 }
 
+private val FieldShape = RoundedCornerShape(16.dp)
+
+/** Soft filled boxes like the pick buttons, the label inside; no underline. */
+@Composable
+private fun fieldColors() = TextFieldDefaults.colors(
+    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant, focusedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+    unfocusedIndicatorColor = Color.Transparent, focusedIndicatorColor = Color.Transparent,
+)
+
 @Composable
 fun NumField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, decimal: Boolean = true) =
-    OutlinedTextField(
+    TextField(
         value = value, onValueChange = { v -> onChange(v.filter { it.isDigit() || (decimal && it == '.') }) }, label = { Text(label) }, singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
-        textStyle = MaterialTheme.typography.bodyLarge, modifier = modifier,
+        textStyle = MaterialTheme.typography.bodyLarge, modifier = modifier, shape = FieldShape, colors = fieldColors(),
     )
 
 @Composable
 fun TextField2(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier.fillMaxWidth()) =
-    OutlinedTextField(value = value, onValueChange = onChange, label = { Text(label) }, singleLine = true, textStyle = MaterialTheme.typography.bodyLarge, modifier = modifier)
+    TextField(value = value, onValueChange = onChange, label = { Text(label) }, singleLine = true, textStyle = MaterialTheme.typography.bodyLarge, modifier = modifier, shape = FieldShape, colors = fieldColors())
 
 /** A form in a dialog: scrollable body, big save button, optional delete. */
 @Composable
@@ -145,15 +156,16 @@ fun FormDialog(
         title = { Text(title) },
         text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() } },
         confirmButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                extra?.invoke()
-                Button(onClick = onSave, modifier = Modifier.heightIn(min = 46.dp)) { Text(saveText, fontSize = 17.sp) }
-            }
-        },
-        dismissButton = {
-            Row {
-                if (onDelete != null) TextButton(onClick = onDelete) { Text("删除", color = MaterialTheme.colorScheme.error, fontSize = 16.sp) }
-                TextButton(onClick = onDismiss) { Text("取消", fontSize = 16.sp) }
+            // Two tidy lines instead of letting the buttons wrap: the main actions, then delete / cancel.
+            Column(Modifier.fillMaxWidth()) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (extra != null) Box(Modifier.weight(1f), propagateMinConstraints = true) { extra() }
+                    Button(onClick = onSave, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(saveText, fontSize = 17.sp) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    if (onDelete != null) TextButton(onClick = onDelete) { Text("删除", color = MaterialTheme.colorScheme.error, fontSize = 16.sp) }
+                    TextButton(onClick = onDismiss) { Text("取消", fontSize = 16.sp) }
+                }
             }
         },
     )

@@ -236,7 +236,7 @@ private fun EntryDialog(vm: Vm, kind: String, existing: Entry?, onDismiss: () ->
     ) {
         if (kind != "other" && kind != "hired") {
             Muted(when (kind) { "overtime" -> "给谁"; "repair" -> "哪辆车（可不选）"; else -> "哪辆车" })
-            Chips(pool.map { it.id as Int? to it.name }, rid) { rid = if (kind == "repair" && rid == it) null else it }
+            Chips(pool.map { it.id as Int? to it.name }, rid, { vm.reorder(it.filterNotNull()) }) { rid = if (kind == "repair" && rid == it) null else it }
         }
         if (kind == "fuel") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NumField("加了多少升", qty, { qty = it; recalc() }, Modifier.weight(1f))
@@ -274,7 +274,7 @@ private fun HaulDialog(vm: Vm, existing: Haul?, onDismiss: () -> Unit) {
         onDelete = existing?.let { h -> { vm.deleteHaul(h) { onDismiss() } } },
     ) {
         Muted("哪辆车")
-        if (vehicles.isEmpty()) Muted("还没有车辆，请先在「人员车辆」里添加车牌") else Chips(vehicles.map { it.id as Int? to it.name }, rid) { rid = it }
+        if (vehicles.isEmpty()) Muted("还没有车辆，请先在「人员车辆」里添加车牌") else Chips(vehicles.map { it.id as Int? to it.name }, rid, { vm.reorder(it.filterNotNull()) }) { rid = it }
         NumField("几车", trips, { trips = it }, Modifier.fillMaxWidth(), decimal = false)
         if (n == 0) NumField("吨数（合计）", legacyTons, { legacyTons = it }, Modifier.fillMaxWidth())
         else {
@@ -284,7 +284,7 @@ private fun HaulDialog(vm: Vm, existing: Haul?, onDismiss: () -> Unit) {
         }
         if (drivers.isNotEmpty()) {
             Muted("谁开的（按车次算加班费的司机，可不选）")
-            Chips(drivers.map { it.id as Int? to it.name }, driver) { driver = if (driver == it) null else it }
+            Chips(drivers.map { it.id as Int? to it.name }, driver, { vm.reorder(it.filterNotNull()) }) { driver = if (driver == it) null else it }
             val d = vm.res.firstOrNull { it.id == driver }
             if (d?.otFree != null && (d.otRate ?: 0.0) > 0 && n > d.otFree) Muted("${d.name} 超过 ${d.otFree} 车，加班费 ${yuan((n - d.otFree) * d.otRate!!)}")
         }

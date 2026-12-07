@@ -51,7 +51,21 @@ class Vm(app: Application) : AndroidViewModel(app) {
     var rangeTo by mutableStateOf(LocalDate.now().withDayOfMonth(LocalDate.now().lengthOfMonth()).toString())
     var preset by mutableStateOf("month")
 
-    val res: List<Res> get() = replica.res
+    // ---- the order people and vehicles are listed in (dragged by hand, kept on this phone)
+
+    private var order by mutableStateOf(ctx.getSharedPreferences("order", 0).getString("ids", "").orEmpty().split(",").mapNotNull { it.toIntOrNull() })
+    val res: List<Res> get() {
+        val at = order.withIndex().associate { it.value to it.index }
+        return replica.res.sortedBy { at[it.id] ?: Int.MAX_VALUE }
+    }
+
+    /** [ids] are some of the list in their new order; they swap places among themselves, everyone else stays put. */
+    fun reorder(ids: List<Int>) {
+        val all = res.map { it.id }.toMutableList()
+        all.indices.filter { all[it] in ids }.zip(ids).forEach { (i, id) -> all[i] = id }
+        order = all
+        ctx.getSharedPreferences("order", 0).edit().putString("ids", all.joinToString(",")).apply()
+    }
     val hasData by derivedStateOf { replica.res.isNotEmpty() }
     val day by derivedStateOf { dayOf(replica, date) }
     val hints by derivedStateOf { hintsOf(replica) }

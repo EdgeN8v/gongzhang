@@ -175,14 +175,20 @@ fun PeopleScreen(vm: Vm) {
                             }
                             Icon(if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, null, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = .5f))
                         }
-                        if (expanded) list.forEach { r ->
+                        if (expanded) {
+                            val drag = rememberDragOrder(list.map { it.id })
+                            val byId = list.associateBy { it.id }
+                            Column(Modifier.dragArea(drag) { vm.reorder(it) }) {
+                                drag.keys.mapNotNull { byId[it] }.forEach { r -> key(r.id) {
                             HorizontalDivider()
-                            Row(Modifier.fillMaxWidth().clickable { edit = r }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.fillMaxWidth().dragItem(drag, r.id).clickable { edit = r }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f)) {
                                     Text(r.name, fontSize = 18.sp, fontWeight = FontWeight.Medium)
                                     if (!r.isVehicle) Muted((if (r.payType == "month") "月薪 ${money(r.amount)}" else "日薪") + (if (r.otFree != null) " · 超过${r.otFree}车每车+${money(r.otRate ?: 0.0)}" else ""))
                                 }
                                 if (!r.isVehicle) Column(horizontalAlignment = Alignment.End) { Text(money(r.rate), fontSize = 18.sp, fontWeight = FontWeight.SemiBold); Muted("元/天") }
+                            }
+                                } }
                             }
                         }
                     }
