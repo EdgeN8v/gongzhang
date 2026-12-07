@@ -32,14 +32,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 
-val Brand = Color(0xFF1F5F8B)
+val Brand = Color(0xFF1D5C7A)
 private val BrandDark = Color(0xFF4A9BD1)
 
 @Composable
 fun GzTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
     val scheme = if (dark) darkColorScheme(primary = BrandDark, onPrimary = Color(0xFF0B1620), background = Color(0xFF11161B), surface = Color(0xFF1A2128), surfaceVariant = Color(0xFF1F2D3A), primaryContainer = Color(0xFF1F2D3A), onPrimaryContainer = BrandDark, secondary = BrandDark, secondaryContainer = Color(0xFF263B4D), onSecondaryContainer = Color(0xFFCFE6F7))
-    else lightColorScheme(primary = Brand, onPrimary = Color.White, background = Color(0xFFF3F5F7), surface = Color.White, surfaceVariant = Color(0xFFE8F0F6), primaryContainer = Color(0xFFE8F0F6), onPrimaryContainer = Brand, secondary = Brand, secondaryContainer = Color(0xFFD6E6F2), onSecondaryContainer = Color(0xFF123F5E))
+    else lightColorScheme(primary = Brand, onPrimary = Color.White, background = Color(0xFFF4F5F7), surface = Color.White, surfaceContainer = Color.White, surfaceContainerHigh = Color.White, surfaceContainerHighest = Color.White, outlineVariant = Color(0xFFE6E9ED), surfaceVariant = Color(0xFFE8F0F6), primaryContainer = Color(0xFFE8F0F6), onPrimaryContainer = Brand, secondary = Brand, secondaryContainer = Color(0xFFD6E6F2), onSecondaryContainer = Color(0xFF123F5E))
     val base = Typography()
     MaterialTheme(
         colorScheme = scheme,
@@ -53,7 +53,7 @@ fun GzTheme(content: @Composable () -> Unit) {
 
 @Composable
 fun SectionCard(step: Int?, title: String, sum: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (step != null) {

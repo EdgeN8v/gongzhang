@@ -12,6 +12,11 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -52,14 +57,19 @@ private fun Root(vm: Vm) {
     // One check per launch: a newer build on the server pops the one-tap update dialog.
     vm.update?.let { UpdateDialog(it) { vm.dismissUpdate() } }
 
+    // Status-bar icons must contrast with what is behind them: the coloured page header, or the plain login page.
+    val view = androidx.compose.ui.platform.LocalView.current
+    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    SideEffect { (context as? android.app.Activity)?.window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = if (vm.loggedIn) dark else !dark } }
+
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         if (!vm.loggedIn) LoginScreen(vm) else Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
             contentWindowInsets = WindowInsets(0),
             bottomBar = {
                 NavigationBar {
-                    listOf("✏️" to "记账", "📊" to "汇总", "👷" to "人员车辆", "⚙️" to "我的").forEachIndexed { i, (icon, label) ->
-                        NavigationBarItem(selected = vm.tab == i, onClick = { vm.tab = i }, icon = { Text(icon, fontSize = 22.sp) }, label = { Text(label, fontSize = 13.sp) })
+                    listOf(Icons.Filled.Edit to "记账", Icons.Filled.DateRange to "汇总", Icons.Filled.Person to "人员车辆", Icons.Filled.Settings to "我的").forEachIndexed { i, (icon, label) ->
+                        NavigationBarItem(selected = vm.tab == i, onClick = { vm.tab = i }, icon = { Icon(icon, null) }, label = { Text(label, fontSize = 13.sp) })
                     }
                 }
             },

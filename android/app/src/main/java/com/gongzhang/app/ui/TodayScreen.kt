@@ -1,6 +1,15 @@
 package com.gongzhang.app.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,7 +28,6 @@ import java.time.LocalDate
 import kotlin.math.round
 
 private val KIND_NAME = mapOf("fuel" to "加油", "repair" to "维修费", "hired" to "外雇车", "other" to "其他费用", "overtime" to "加班费")
-private val KIND_STEP = mapOf("fuel" to 2, "repair" to 4, "hired" to 5, "other" to 6, "overtime" to 7)
 
 private sealed interface Dlg {
     data class EntryD(val kind: String, val existing: Entry?, val key: Int = 0) : Dlg
@@ -34,48 +42,42 @@ fun TodayScreen(vm: Vm) {
     var sharing by remember { mutableStateOf(false) }
     val d = vm.day
     val today = LocalDate.now().toString()
+    val onTop = MaterialTheme.colorScheme.onPrimary
 
     Column(Modifier.fillMaxSize()) {
-        Surface(color = MaterialTheme.colorScheme.primary) {
-            Column(Modifier.statusBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)) {
+            Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    FilledTonalIconButton(onClick = { vm.date = LocalDate.parse(vm.date).minusDays(1).toString() }, modifier = Modifier.size(48.dp)) { Text("‹", fontSize = 26.sp) }
+                    IconButton(onClick = { vm.date = LocalDate.parse(vm.date).minusDays(1).toString() }, modifier = Modifier.size(52.dp)) { Icon(Icons.Filled.KeyboardArrowLeft, "前一天", tint = onTop, modifier = Modifier.size(32.dp)) }
                     Column(Modifier.weight(1f).clickable { pickDate(context, vm.date) { vm.date = it } }, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(cnDate(vm.date), fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
-                        val rel = when (vm.date) { today -> " · 今天"; LocalDate.parse(today).minusDays(1).toString() -> " · 昨天"; else -> "" }
-                        Text("${vm.date.take(4)}年 ${weekOf(vm.date)}$rel  ▾", fontSize = 14.sp, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = .85f))
+                        Text("${cnDate(vm.date)} ${weekOf(vm.date)}", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = onTop)
+                        val rel = when (vm.date) { today -> "今天"; LocalDate.parse(today).minusDays(1).toString() -> "昨天"; else -> "${vm.date.take(4)}年" }
+                        Text("$rel ▾", fontSize = 13.sp, color = onTop.copy(alpha = .75f))
                     }
-                    if (vm.date != today) TextButton(onClick = { vm.date = today }) { Text("今天", color = MaterialTheme.colorScheme.onPrimary, fontSize = 16.sp) }
-                    FilledTonalIconButton(onClick = { vm.date = LocalDate.parse(vm.date).plusDays(1).toString() }, modifier = Modifier.size(48.dp)) { Text("›", fontSize = 26.sp) }
+                    IconButton(onClick = { vm.date = LocalDate.parse(vm.date).plusDays(1).toString() }, modifier = Modifier.size(52.dp)) { Icon(Icons.Filled.KeyboardArrowRight, "后一天", tint = onTop, modifier = Modifier.size(32.dp)) }
                 }
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.Bottom) {
-                    Column(Modifier.weight(1f)) {
-                        Text("当天合计", color = MaterialTheme.colorScheme.onPrimary.copy(alpha = .9f), fontSize = 15.sp)
-                        if (vm.syncText.isNotBlank()) Text(vm.syncText, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = .75f), fontSize = 12.sp)
-                    }
-                    Text(yuan(d.total), fontSize = 26.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
-                }
+                Text(yuan(d.total), fontSize = 40.sp, fontWeight = FontWeight.Bold, color = onTop, modifier = Modifier.padding(top = 8.dp))
+                Text("当天合计" + if (vm.syncText.isNotBlank()) " · ${vm.syncText}" else "", fontSize = 13.sp, color = onTop.copy(alpha = .75f))
+                if (vm.date != today) TextButton(onClick = { vm.date = today }) { Text("回到今天", color = onTop, fontSize = 15.sp) }
             }
         }
-        if (vm.syncing) LinearProgressIndicator(Modifier.fillMaxWidth().height(3.dp))
+        if (vm.syncing) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 32.dp).height(2.dp))
         PullRefresh(vm, Modifier.weight(1f)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (!vm.hasData) {
-                SectionCard(null, "还没有数据") { Muted("第一次需要联网。连上网络后，在这个页面往下拉刷新。"); Spacer(Modifier.height(8.dp)); BigButton("刷新", false) { vm.refresh() } }
-            } else {
-                OutlinedButton(onClick = { sharing = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                    Text("📤 分享今天的账（发微信）", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+                if (!vm.hasData) {
+                    SectionCard(null, "还没有数据") { Muted("第一次需要联网。连上网络后，在这个页面往下拉刷新。"); Spacer(Modifier.height(8.dp)); BigButton("刷新", false) { vm.refresh() } }
+                } else {
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+                        AttendanceRow(d) { dlg = Dlg.AttD }
+                        Line(); EntryRows(d, "fuel") { dlg = Dlg.EntryD("fuel", it) }
+                        Line(); HaulRows(d) { dlg = Dlg.HaulD(it) }
+                        for (kind in listOf("repair", "hired", "other", "overtime")) { Line(); EntryRows(d, kind) { dlg = Dlg.EntryD(kind, it) } }
+                    }
                 }
-                AttendanceCard(vm, d) { dlg = Dlg.AttD }
-                EntryCard(d, "fuel") { dlg = Dlg.EntryD("fuel", it) }
-                HaulCard(d) { dlg = Dlg.HaulD(it) }
-                EntryCard(d, "repair") { dlg = Dlg.EntryD("repair", it) }
-                EntryCard(d, "hired") { dlg = Dlg.EntryD("hired", it) }
-                EntryCard(d, "other") { dlg = Dlg.EntryD("other", it) }
-                EntryCard(d, "overtime") { dlg = Dlg.EntryD("overtime", it) }
             }
-            Spacer(Modifier.height(8.dp))
         }
+        if (vm.hasData) Button(onClick = { sharing = true }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).height(54.dp)) {
+            Icon(Icons.Filled.Share, null); Spacer(Modifier.width(10.dp)); Text("分享到微信", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 
@@ -90,20 +92,47 @@ fun TodayScreen(vm: Vm) {
 }
 
 @Composable
-private fun AttendanceCard(vm: Vm, d: Day, openList: () -> Unit) {
+private fun Line() = HorizontalDivider(Modifier.padding(start = 70.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+
+/** One category of the day: a coloured badge, the name, what is recorded, and one thing to tap on the right. */
+@Composable
+private fun CategoryRow(badge: String, tint: Color, title: String, sub: String?, value: String?, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 68.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(42.dp).background(tint.copy(alpha = .14f), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) { Text(badge, color = tint, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            if (sub != null) Muted(sub)
+        }
+        if (value != null) Text(value, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 10.dp))
+        Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Add, "记$title", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
+/** A recorded line under its category; tap to change it. */
+@Composable
+private fun Item(name: String, sub: String, value: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 70.dp, end = 14.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { Text(name, fontSize = 17.sp); if (sub.isNotBlank()) Muted(sub) }
+        Text(value, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .8f))
+    }
+}
+
+@Composable
+private fun AttendanceRow(d: Day, openList: () -> Unit) {
     val att = d.att
-    SectionCard(1, "出勤", if (att.isNotEmpty()) yuan(d.labor) else null) {
-        if (att.isEmpty()) {
-            BigButton("记出勤") { openList() }
-        } else {
-            val full = att.count { it.factor >= 1 }; val half = att.count { it.factor > 0 && it.factor < 1 }; val off = att.count { it.factor == 0.0 }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("到 ${full + half} 个人", fontSize = 18.sp)
-                    Muted("全天 $full · 半天 $half · 缺勤 $off")
-                }
-                FilledTonalButton(onClick = openList, modifier = Modifier.heightIn(min = 48.dp)) { Text("修改名单", fontSize = 16.sp) }
-            }
+    val half = att.count { it.factor > 0 && it.factor < 1 }
+    val sub = if (att.isEmpty()) null else "到 ${att.count { it.factor > 0 }} 人" + (if (half > 0) " · 半天 $half" else "")
+    Row(Modifier.fillMaxWidth().clickable(onClick = openList).heightIn(min = 68.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(42.dp).background(Brand.copy(alpha = .14f), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) { Text("勤", color = MaterialTheme.colorScheme.primary, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+            Text("出勤", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            if (sub != null) Muted(sub)
+        }
+        if (att.isNotEmpty()) Text(yuan(d.labor), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 10.dp))
+        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = CircleShape) {
+            Text(if (att.isEmpty()) "记出勤" else "修改", color = MaterialTheme.colorScheme.primary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
         }
     }
 }
@@ -158,35 +187,26 @@ private fun AttendanceDialog(vm: Vm, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun EntryCard(d: Day, kind: String, open: (Entry?) -> Unit) {
+private fun EntryRows(d: Day, kind: String, open: (Entry?) -> Unit) {
     val list = d.entries.filter { it.kind == kind }
-    SectionCard(KIND_STEP[kind], KIND_NAME[kind]!!, if (list.isNotEmpty()) yuan(list.sumOf { it.amount }) else null) {
-        if (list.isEmpty()) Muted("今天没有")
-        list.forEach { e ->
-            Row(Modifier.fillMaxWidth().clickable { open(e) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(if (kind == "other" || kind == "hired") e.note.ifBlank { KIND_NAME[kind]!! } else e.resourceName.ifBlank { e.note.ifBlank { KIND_NAME[kind]!! } }, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-                    val sub = if (kind == "fuel") "${money(e.qty ?: 0.0)} 升 × ${money(e.price ?: 0.0)} 元" else if (e.resourceName.isNotBlank()) e.note else ""
-                    if (sub.isNotBlank()) Muted(sub)
-                }
-                Text(yuan(e.amount), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-        AddButton("＋ 记一笔${KIND_NAME[kind]}") { open(null) }
+    val (badge, tint) = when (kind) {
+        "fuel" -> "油" to Color(0xFFD9822B); "repair" -> "修" to Color(0xFFC4554D); "hired" -> "雇" to Color(0xFF7A62B3)
+        "other" -> "杂" to Color(0xFF6B7785); else -> "班" to Color(0xFF3A8F6A)
+    }
+    CategoryRow(badge, tint, KIND_NAME[kind]!!, null, if (list.isNotEmpty()) yuan(list.sumOf { it.amount }) else null) { open(null) }
+    list.forEach { e ->
+        val name = if (kind == "other" || kind == "hired") e.note.ifBlank { KIND_NAME[kind]!! } else e.resourceName.ifBlank { e.note.ifBlank { KIND_NAME[kind]!! } }
+        val sub = if (kind == "fuel") "${money(e.qty ?: 0.0)} 升 × ${money(e.price ?: 0.0)} 元" else if (kind != "other" && kind != "hired" && e.resourceName.isNotBlank()) e.note else ""
+        Item(name, sub, yuan(e.amount)) { open(e) }
     }
 }
 
 @Composable
-private fun HaulCard(d: Day, open: (Haul?) -> Unit) {
-    SectionCard(3, "吨数", if (d.hauls.isNotEmpty()) "${money(d.hauls.sumOf { it.tons })} 吨" else null) {
-        if (d.hauls.isEmpty()) Muted("今天没有")
-        d.hauls.forEach { h ->
-            Row(Modifier.fillMaxWidth().clickable { open(h) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text(h.resourceName, fontSize = 18.sp, fontWeight = FontWeight.Medium); Muted("${h.trips} 车" + (h.note.split(",").map { it.trim() }.filter { it.isNotEmpty() }.takeIf { it.size == h.trips && it.size > 1 }?.joinToString(" + ", "（", "）") ?: "") + if (h.driverName.isNotBlank()) " · 司机 ${h.driverName}" else "") }
-                Text("${money(h.tons)} 吨", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
-        AddButton("＋ 记吨数") { open(null) }
+private fun HaulRows(d: Day, open: (Haul?) -> Unit) {
+    CategoryRow("吨", Color(0xFF2E8A9E), "吨数", null, if (d.hauls.isNotEmpty()) "${money(d.hauls.sumOf { it.tons })} 吨" else null) { open(null) }
+    d.hauls.forEach { h ->
+        val loads = h.note.split(",").map { it.trim() }.filter { it.isNotEmpty() }.takeIf { it.size == h.trips && it.size > 1 }?.joinToString(" + ", "（", "）") ?: ""
+        Item(h.resourceName, "${h.trips} 车$loads" + if (h.driverName.isNotBlank()) " · 司机 ${h.driverName}" else "", "${money(h.tons)} 吨") { open(h) }
     }
 }
 
