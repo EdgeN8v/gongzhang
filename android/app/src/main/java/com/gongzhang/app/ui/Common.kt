@@ -32,14 +32,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 
-val Brand = Color(0xFF1D5C7A)
-private val BrandDark = Color(0xFF4A9BD1)
+val Brand = Color(0xFF148A62)
+private val BrandDark = Color(0xFF5CC9A1)
 
 @Composable
 fun GzTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
-    val scheme = if (dark) darkColorScheme(primary = BrandDark, onPrimary = Color(0xFF0B1620), background = Color(0xFF11161B), surface = Color(0xFF1A2128), surfaceVariant = Color(0xFF1F2D3A), primaryContainer = Color(0xFF1F2D3A), onPrimaryContainer = BrandDark, secondary = BrandDark, secondaryContainer = Color(0xFF263B4D), onSecondaryContainer = Color(0xFFCFE6F7))
-    else lightColorScheme(primary = Brand, onPrimary = Color.White, background = Color(0xFFF4F5F7), surface = Color.White, surfaceContainer = Color.White, surfaceContainerHigh = Color.White, surfaceContainerHighest = Color.White, outlineVariant = Color(0xFFE6E9ED), surfaceVariant = Color(0xFFE8F0F6), primaryContainer = Color(0xFFE8F0F6), onPrimaryContainer = Brand, secondary = Brand, secondaryContainer = Color(0xFFD6E6F2), onSecondaryContainer = Color(0xFF123F5E))
+    val scheme = if (dark) darkColorScheme(primary = BrandDark, onPrimary = Color(0xFF06231A), background = Color(0xFF111312), surface = Color(0xFF1B1E1D), surfaceVariant = Color(0xFF242927), surfaceContainer = Color(0xFF1B1E1D), surfaceContainerHigh = Color(0xFF222625), surfaceContainerHighest = Color(0xFF282D2B), primaryContainer = Color(0xFF1F3A30), onPrimaryContainer = BrandDark, secondary = BrandDark, secondaryContainer = Color(0xFF1F3A30), onSecondaryContainer = BrandDark, outlineVariant = Color(0xFF2C312F))
+    else lightColorScheme(primary = Brand, onPrimary = Color.White, background = Color(0xFFF7F7F5), surface = Color.White, onSurface = Color(0xFF1C1F1E), surfaceVariant = Color(0xFFF2F3F1), surfaceContainerLow = Color.White, surfaceContainer = Color.White, surfaceContainerHigh = Color.White, surfaceContainerHighest = Color.White, primaryContainer = Color(0xFFE7F4EE), onPrimaryContainer = Color(0xFF0E6B4B), secondary = Brand, secondaryContainer = Color(0xFFE7F4EE), onSecondaryContainer = Color(0xFF0E6B4B), outline = Color(0xFFC9CEcb), outlineVariant = Color(0xFFEDEEEC))
     val base = Typography()
     MaterialTheme(
         colorScheme = scheme,
@@ -53,7 +53,7 @@ fun GzTheme(content: @Composable () -> Unit) {
 
 @Composable
 fun SectionCard(step: Int?, title: String, sum: String? = null, content: @Composable ColumnScope.() -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (step != null) {

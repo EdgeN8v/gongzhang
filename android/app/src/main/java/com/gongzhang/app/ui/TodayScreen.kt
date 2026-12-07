@@ -2,14 +2,14 @@ package com.gongzhang.app.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -42,41 +42,42 @@ fun TodayScreen(vm: Vm) {
     var sharing by remember { mutableStateOf(false) }
     val d = vm.day
     val today = LocalDate.now().toString()
-    val onTop = MaterialTheme.colorScheme.onPrimary
+    var open by remember { mutableStateOf(setOf<String>()) }
+    fun toggle(k: String) { open = if (k in open) open - k else open + k }
+    val soft = MaterialTheme.colorScheme.onSurface.copy(alpha = .55f)
 
     Column(Modifier.fillMaxSize()) {
-        Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)) {
-            Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 4.dp, bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { vm.date = LocalDate.parse(vm.date).minusDays(1).toString() }, modifier = Modifier.size(52.dp)) { Icon(Icons.Filled.KeyboardArrowLeft, "前一天", tint = onTop, modifier = Modifier.size(32.dp)) }
+                    IconButton(onClick = { vm.date = LocalDate.parse(vm.date).minusDays(1).toString() }, modifier = Modifier.size(52.dp)) { Icon(Icons.Filled.KeyboardArrowLeft, "前一天", modifier = Modifier.size(30.dp)) }
                     Column(Modifier.weight(1f).clickable { pickDate(context, vm.date) { vm.date = it } }, horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("${cnDate(vm.date)} ${weekOf(vm.date)}", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = onTop)
-                        val rel = when (vm.date) { today -> "今天"; LocalDate.parse(today).minusDays(1).toString() -> "昨天"; else -> "${vm.date.take(4)}年" }
-                        Text("$rel ▾", fontSize = 13.sp, color = onTop.copy(alpha = .75f))
+                        val rel = when (vm.date) { today -> " · 今天"; LocalDate.parse(today).minusDays(1).toString() -> " · 昨天"; else -> "" }
+                        Text("${cnDate(vm.date)} ${weekOf(vm.date)}$rel ▾", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    IconButton(onClick = { vm.date = LocalDate.parse(vm.date).plusDays(1).toString() }, modifier = Modifier.size(52.dp)) { Icon(Icons.Filled.KeyboardArrowRight, "后一天", tint = onTop, modifier = Modifier.size(32.dp)) }
+                    IconButton(onClick = { vm.date = LocalDate.parse(vm.date).plusDays(1).toString() }, modifier = Modifier.size(52.dp)) { Icon(Icons.Filled.KeyboardArrowRight, "后一天", modifier = Modifier.size(30.dp)) }
                 }
-                Text(yuan(d.total), fontSize = 40.sp, fontWeight = FontWeight.Bold, color = onTop, modifier = Modifier.padding(top = 8.dp))
-                Text("当天合计" + if (vm.syncText.isNotBlank()) " · ${vm.syncText}" else "", fontSize = 13.sp, color = onTop.copy(alpha = .75f))
-                if (vm.date != today) TextButton(onClick = { vm.date = today }) { Text("回到今天", color = onTop, fontSize = 15.sp) }
+                Text(yuan(d.total), fontSize = 36.sp, fontWeight = FontWeight.Bold)
+                Text("当天合计" + if (vm.syncText.isNotBlank()) " · ${vm.syncText}" else "", fontSize = 13.sp, color = soft)
+                if (vm.date != today) TextButton(onClick = { vm.date = today }) { Text("回到今天", fontSize = 15.sp) }
             }
         }
-        if (vm.syncing) LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 32.dp).height(2.dp))
+        if (vm.syncing) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp)) else HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         PullRefresh(vm, Modifier.weight(1f)) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
                 if (!vm.hasData) {
                     SectionCard(null, "还没有数据") { Muted("第一次需要联网。连上网络后，在这个页面往下拉刷新。"); Spacer(Modifier.height(8.dp)); BigButton("刷新", false) { vm.refresh() } }
                 } else {
-                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
-                        AttendanceRow(d) { dlg = Dlg.AttD }
-                        Line(); EntryRows(d, "fuel") { dlg = Dlg.EntryD("fuel", it) }
-                        Line(); HaulRows(d) { dlg = Dlg.HaulD(it) }
-                        for (kind in listOf("repair", "hired", "other", "overtime")) { Line(); EntryRows(d, kind) { dlg = Dlg.EntryD(kind, it) } }
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                        AttendanceRows(d, "att" in open, { toggle("att") }) { dlg = Dlg.AttD }
+                        Line(); EntryRows(d, "fuel", "fuel" in open, { toggle("fuel") }) { dlg = Dlg.EntryD("fuel", it) }
+                        Line(); HaulRows(d, "haul" in open, { toggle("haul") }) { dlg = Dlg.HaulD(it) }
+                        for (kind in listOf("repair", "hired", "other", "overtime")) { Line(); EntryRows(d, kind, kind in open, { toggle(kind) }) { dlg = Dlg.EntryD(kind, it) } }
                     }
                 }
             }
         }
-        if (vm.hasData) Button(onClick = { sharing = true }, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).height(54.dp)) {
+        if (vm.hasData) Button(onClick = { sharing = true }, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).height(52.dp)) {
             Icon(Icons.Filled.Share, null); Spacer(Modifier.width(10.dp)); Text("分享到微信", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
     }
@@ -92,49 +93,46 @@ fun TodayScreen(vm: Vm) {
 }
 
 @Composable
-private fun Line() = HorizontalDivider(Modifier.padding(start = 70.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant)
+private fun Line() = HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = MaterialTheme.colorScheme.outlineVariant)
 
-/** One category of the day: a coloured badge, the name, what is recorded, and one thing to tap on the right. */
+/**
+ * One category of the day. With something recorded, tapping the row folds the details open and shut and the button on the
+ * right records more; with nothing recorded the whole row records.
+ */
 @Composable
-private fun CategoryRow(badge: String, tint: Color, title: String, sub: String?, value: String?, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 68.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(42.dp).background(tint.copy(alpha = .14f), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) { Text(badge, color = tint, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
-        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+private fun CategoryRow(title: String, sub: String?, value: String?, expanded: Boolean, onToggle: () -> Unit, action: String?, onAction: () -> Unit) {
+    val has = sub != null
+    val soft = MaterialTheme.colorScheme.onSurface.copy(alpha = .5f)
+    Row(Modifier.fillMaxWidth().clickable(onClick = if (has) onToggle else onAction).heightIn(min = 64.dp).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                if (has) Icon(if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, if (expanded) "收起" else "展开", tint = soft, modifier = Modifier.padding(start = 2.dp).size(22.dp))
+            }
             if (sub != null) Muted(sub)
         }
         if (value != null) Text(value, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 10.dp))
-        Box(Modifier.size(34.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.Add, "记$title", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
-        }
+        if (action != null) TextButton(onClick = onAction) { Text(action, fontSize = 16.sp) }
+        else FilledTonalIconButton(onClick = onAction, modifier = Modifier.size(38.dp)) { Icon(Icons.Filled.Add, "记$title", modifier = Modifier.size(22.dp)) }
     }
 }
 
-/** A recorded line under its category; tap to change it. */
+/** A recorded line inside an opened category; tap to change it. */
 @Composable
 private fun Item(name: String, sub: String, value: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 70.dp, end = 14.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { Text(name, fontSize = 17.sp); if (sub.isNotBlank()) Muted(sub) }
-        Text(value, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = .8f))
+        Text(value, fontSize = 17.sp)
     }
 }
 
 @Composable
-private fun AttendanceRow(d: Day, openList: () -> Unit) {
-    val att = d.att
-    val half = att.count { it.factor > 0 && it.factor < 1 }
-    val sub = if (att.isEmpty()) null else "到 ${att.count { it.factor > 0 }} 人" + (if (half > 0) " · 半天 $half" else "")
-    Row(Modifier.fillMaxWidth().clickable(onClick = openList).heightIn(min = 68.dp).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(42.dp).background(Brand.copy(alpha = .14f), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) { Text("勤", color = MaterialTheme.colorScheme.primary, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
-        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-            Text("出勤", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-            if (sub != null) Muted(sub)
-        }
-        if (att.isNotEmpty()) Text(yuan(d.labor), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 10.dp))
-        Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = CircleShape) {
-            Text(if (att.isEmpty()) "记出勤" else "修改", color = MaterialTheme.colorScheme.primary, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
-        }
-    }
+private fun AttendanceRows(d: Day, expanded: Boolean, onToggle: () -> Unit, openList: () -> Unit) {
+    val here = d.att.filter { it.factor > 0 }
+    val half = here.count { it.factor < 1 }
+    val sub = if (d.att.isEmpty()) null else "到 ${here.size} 人" + if (half > 0) " · 半天 $half 人" else ""
+    CategoryRow("出勤", sub, if (d.att.isEmpty()) null else yuan(d.labor), expanded, onToggle, if (d.att.isEmpty()) "记出勤" else "修改", openList)
+    if (expanded) here.forEach { a -> Item(a.name, "", if (a.factor < 1) "半天" else "全天", openList) }
 }
 
 /** Roll call: everybody on the payroll, nobody ticked until recorded. Tick who came, tap 确定. */
@@ -187,24 +185,22 @@ private fun AttendanceDialog(vm: Vm, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun EntryRows(d: Day, kind: String, open: (Entry?) -> Unit) {
+private fun EntryRows(d: Day, kind: String, expanded: Boolean, onToggle: () -> Unit, open: (Entry?) -> Unit) {
     val list = d.entries.filter { it.kind == kind }
-    val (badge, tint) = when (kind) {
-        "fuel" -> "油" to Color(0xFFD9822B); "repair" -> "修" to Color(0xFFC4554D); "hired" -> "雇" to Color(0xFF7A62B3)
-        "other" -> "杂" to Color(0xFF6B7785); else -> "班" to Color(0xFF3A8F6A)
-    }
-    CategoryRow(badge, tint, KIND_NAME[kind]!!, null, if (list.isNotEmpty()) yuan(list.sumOf { it.amount }) else null) { open(null) }
-    list.forEach { e ->
+    val sub = if (list.isEmpty()) null else if (kind == "fuel") "${list.size} 笔 · ${money(list.sumOf { it.qty ?: 0.0 })} 升" else "${list.size} 笔"
+    CategoryRow(KIND_NAME[kind]!!, sub, if (list.isNotEmpty()) yuan(list.sumOf { it.amount }) else null, expanded, onToggle, null) { open(null) }
+    if (expanded) list.forEach { e ->
         val name = if (kind == "other" || kind == "hired") e.note.ifBlank { KIND_NAME[kind]!! } else e.resourceName.ifBlank { e.note.ifBlank { KIND_NAME[kind]!! } }
-        val sub = if (kind == "fuel") "${money(e.qty ?: 0.0)} 升 × ${money(e.price ?: 0.0)} 元" else if (kind != "other" && kind != "hired" && e.resourceName.isNotBlank()) e.note else ""
-        Item(name, sub, yuan(e.amount)) { open(e) }
+        val detail = if (kind == "fuel") "${money(e.qty ?: 0.0)} 升 × ${money(e.price ?: 0.0)} 元" else if (kind != "other" && kind != "hired" && e.resourceName.isNotBlank()) e.note else ""
+        Item(name, detail, yuan(e.amount)) { open(e) }
     }
 }
 
 @Composable
-private fun HaulRows(d: Day, open: (Haul?) -> Unit) {
-    CategoryRow("吨", Color(0xFF2E8A9E), "吨数", null, if (d.hauls.isNotEmpty()) "${money(d.hauls.sumOf { it.tons })} 吨" else null) { open(null) }
-    d.hauls.forEach { h ->
+private fun HaulRows(d: Day, expanded: Boolean, onToggle: () -> Unit, open: (Haul?) -> Unit) {
+    val sub = if (d.hauls.isEmpty()) null else "${d.hauls.sumOf { it.trips }} 车"
+    CategoryRow("吨数", sub, if (d.hauls.isNotEmpty()) "${money(d.hauls.sumOf { it.tons })} 吨" else null, expanded, onToggle, null) { open(null) }
+    if (expanded) d.hauls.forEach { h ->
         val loads = h.note.split(",").map { it.trim() }.filter { it.isNotEmpty() }.takeIf { it.size == h.trips && it.size > 1 }?.joinToString(" + ", "（", "）") ?: ""
         Item(h.resourceName, "${h.trips} 车$loads" + if (h.driverName.isNotBlank()) " · 司机 ${h.driverName}" else "", "${money(h.tons)} 吨") { open(h) }
     }
