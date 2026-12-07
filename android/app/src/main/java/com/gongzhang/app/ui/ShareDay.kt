@@ -20,7 +20,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,7 +47,7 @@ private fun presentNames(d: Day) = d.att.filter { it.factor > 0 }.joinToString("
 private val PARTS = listOf("att" to "出勤", "fuel" to "加油", "haul" to "吨数", "repair" to "维修费", "hired" to "外雇车", "other" to "其他费用", "overtime" to "加班费")
 
 private fun hasPart(d: Day, key: String) = when (key) {
-    "att" -> d.att.isNotEmpty()
+    "att" -> d.att.any { it.factor > 0 }
     "haul" -> d.hauls.isNotEmpty()
     else -> d.entries.any { it.kind == key }
 }
@@ -97,7 +103,7 @@ fun dayText(d: Day, parts: Set<String>, withMoney: Boolean, fuel: Set<String> = 
 private class Cell(val num: String, val unit: String, val numW: Float = 240f)
 
 private fun renderDay(d: Day, parts: Set<String>, withMoney: Boolean, fuel: Set<String>, names: Boolean): Bitmap {
-    val w = 1560
+    val w = 1640
     val pad = 80f
     val ink = 0xFF1A1A1A.toInt()
     fun paint(size: Float, bold: Boolean = false) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = size; color = ink; typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT }
@@ -172,7 +178,7 @@ private fun renderDay(d: Day, parts: Set<String>, withMoney: Boolean, fuel: Set<
                     fun cells(qty: Double, price: Double?, amt: Double) = listOfNotNull(
                         if (q) Cell(money(qty), "升", 170f) else null,
                         if (pr) Cell(price?.let { money(it) }.orEmpty(), "元/升", 130f) else null,
-                        if (am) Cell(money(amt), "元", 240f) else null,
+                        if (am) Cell(money(amt), "元", 320f) else null,
                     )
                     list.forEach { e ->
                         val litres = e.qty ?: 0.0
@@ -227,59 +233,86 @@ fun ShareDayDialog(vm: Vm, onDismiss: () -> Unit) {
 
     fun remember() = prefs.edit().apply { picked.forEach { (k, v) -> putBoolean(k, v) }; putBoolean("money", withMoney) }.apply()
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("分享 ${cnDate(d.date)}") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Muted("勾上要发的内容；没记的项目不会发。")
-                PARTS.filter { hasPart(d, it.first) }.forEach { (key, name) ->
-                    TickRow(name, picked[key] == true) { picked[key] = it }
-                    if (key == "att" && picked["att"] == true) TickRow("来的人名单", names, indent = 36.dp, small = true) { picked["att.names"] = it }
-                    if (key == "fuel" && picked["fuel"] == true) FUEL_OPTS.forEach { (k, label) ->
-                        val needMoney = k != "qty"
-                        TickRow(label, picked["fuel.$k"] == true && (!needMoney || withMoney), enabled = !needMoney || withMoney, indent = 36.dp, small = true) { picked["fuel.$k"] = it }
+    var choosing by remember { mutableStateOf(false) }
+    var openPart by remember { mutableStateOf<String?>(null) }
+    val shown = PARTS.filter { hasPart(d, it.first) }
+    val chosen = shown.filter { picked[it.first] == true }
+
+    fun send() {
+        remember()
+        val dir = File(context.cacheDir, "share").apply { mkdirs() }
+        val file = File(dir, "gongzhang-${d.date}.png")
+        file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val intent = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(Intent.createChooser(intent, "发给").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        onDismiss()
+    }
+    fun copy() {
+        remember()
+        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("工账", dayText(d, parts, withMoney, fuelOpts, names)))
+        vm.message = "文字已复制，去微信里粘贴"
+        onDismiss()
+    }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxWidth(0.95f).fillMaxHeight(0.92f)) {
+            Column {
+                Surface(color = MaterialTheme.colorScheme.surface) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("分享 ${cnDate(d.date)}", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        TextButton(onClick = onDismiss) { Text("关闭", fontSize = 16.sp) }
                     }
                 }
-                if (PARTS.none { hasPart(d, it.first) }) Muted("这一天还没有记录。")
-                HorizontalDivider(Modifier.padding(vertical = 6.dp))
-                TickRow("带上金额", withMoney) { withMoney = it }
-                TickRow("当天合计金额", picked["total"] == true && withMoney, enabled = withMoney) { picked["total"] = it }
-                Spacer(Modifier.height(8.dp))
-                Muted("发出去的图片就是这样：")
-                Surface(shape = MaterialTheme.shapes.small, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.padding(top = 4.dp)) {
-                    Image(image.asImageBitmap(), contentDescription = null, contentScale = ContentScale.FillWidth, modifier = Modifier.fillMaxWidth())
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface) {
+                        Column {
+                            FoldHead("选要发的内容", if (chosen.isEmpty()) "还没选" else chosen.joinToString("、") { it.second } + if (withMoney) " · 带金额" else " · 不带金额", choosing) { choosing = !choosing }
+                            if (choosing) Column(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp)) {
+                                shown.forEach { (key, name) ->
+                                    val hasSub = key == "att" || key == "fuel"
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.weight(1f)) { TickRow(name, picked[key] == true) { picked[key] = it } }
+                                        if (hasSub && picked[key] == true) IconButton(onClick = { openPart = if (openPart == key) null else key }) {
+                                            Icon(if (openPart == key) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, "细项")
+                                        }
+                                    }
+                                    if (openPart == key && picked[key] == true) {
+                                        if (key == "att") TickRow("来的人名单", names, indent = 32.dp, small = true) { picked["att.names"] = it }
+                                        if (key == "fuel") FUEL_OPTS.forEach { (k, label) ->
+                                            val needMoney = k != "qty"
+                                            TickRow(label, picked["fuel.$k"] == true && (!needMoney || withMoney), enabled = !needMoney || withMoney, indent = 32.dp, small = true) { picked["fuel.$k"] = it }
+                                        }
+                                    }
+                                }
+                                if (shown.isEmpty()) Muted("这一天还没有记录。", Modifier.padding(10.dp))
+                                HorizontalDivider(Modifier.padding(vertical = 4.dp, horizontal = 10.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                                TickRow("带上金额", withMoney) { withMoney = it }
+                                TickRow("当天合计金额", picked["total"] == true && withMoney, enabled = withMoney) { picked["total"] = it }
+                            }
+                        }
+                    }
+                    Surface(shape = MaterialTheme.shapes.medium, color = Color.White) {
+                        Image(image.asImageBitmap(), contentDescription = "发出去的图片", contentScale = ContentScale.FillWidth, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+                Surface(color = MaterialTheme.colorScheme.surface) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { copy() }, modifier = Modifier.heightIn(min = 52.dp)) { Text("复制文字", fontSize = 16.sp) }
+                        Button(onClick = { send() }, enabled = parts.any { it != "total" }, shape = MaterialTheme.shapes.medium, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) { Text("发图片给微信", fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
+                    }
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                enabled = parts.any { it != "total" },
-                onClick = {
-                    remember()
-                    val dir = File(context.cacheDir, "share").apply { mkdirs() }
-                    val file = File(dir, "gongzhang-${d.date}.png")
-                    file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                    val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    context.startActivity(Intent.createChooser(send, "发给").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                    onDismiss()
-                },
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text("发图片给微信", fontSize = 17.sp) }
-        },
-        dismissButton = {
-            Row {
-                TextButton(onClick = {
-                    remember()
-                    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("工账", dayText(d, parts, withMoney, fuelOpts, names)))
-                    vm.message = "文字已复制，去微信里粘贴"
-                    onDismiss()
-                }) { Text("复制文字", fontSize = 16.sp) }
-                TextButton(onClick = onDismiss) { Text("取消", fontSize = 16.sp) }
-            }
-        },
-    )
+        }
+    }
+}
+
+@Composable
+private fun FoldHead(title: String, sub: String, open: Boolean, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { Text(title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold); Muted(sub) }
+        Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, if (open) "收起" else "展开")
+    }
 }
 
 @Composable

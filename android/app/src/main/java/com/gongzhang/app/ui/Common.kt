@@ -32,14 +32,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 
-val Brand = Color(0xFF148A62)
-private val BrandDark = Color(0xFF5CC9A1)
+val Brand = Color(0xFF1F5F8B)
+private val BrandDark = Color(0xFF4A9BD1)
 
 @Composable
 fun GzTheme(content: @Composable () -> Unit) {
     val dark = isSystemInDarkTheme()
-    val scheme = if (dark) darkColorScheme(primary = BrandDark, onPrimary = Color(0xFF06231A), background = Color(0xFF111312), surface = Color(0xFF1B1E1D), surfaceVariant = Color(0xFF242927), surfaceContainer = Color(0xFF1B1E1D), surfaceContainerHigh = Color(0xFF222625), surfaceContainerHighest = Color(0xFF282D2B), primaryContainer = Color(0xFF1F3A30), onPrimaryContainer = BrandDark, secondary = BrandDark, secondaryContainer = Color(0xFF1F3A30), onSecondaryContainer = BrandDark, outlineVariant = Color(0xFF2C312F))
-    else lightColorScheme(primary = Brand, onPrimary = Color.White, background = Color(0xFFF7F7F5), surface = Color.White, onSurface = Color(0xFF1C1F1E), surfaceVariant = Color(0xFFF2F3F1), surfaceContainerLow = Color.White, surfaceContainer = Color.White, surfaceContainerHigh = Color.White, surfaceContainerHighest = Color.White, primaryContainer = Color(0xFFE7F4EE), onPrimaryContainer = Color(0xFF0E6B4B), secondary = Brand, secondaryContainer = Color(0xFFE7F4EE), onSecondaryContainer = Color(0xFF0E6B4B), outline = Color(0xFFC9CEcb), outlineVariant = Color(0xFFEDEEEC))
+    // surfaceTint = the surface colour: dialogs and menus stay plain instead of being washed with the accent colour.
+    val scheme = if (dark) darkColorScheme(primary = BrandDark, onPrimary = Color(0xFF0B1620), background = Color(0xFF11161B), surface = Color(0xFF1A2128), surfaceTint = Color(0xFF1A2128), surfaceVariant = Color(0xFF222B33), surfaceContainer = Color(0xFF1A2128), surfaceContainerHigh = Color(0xFF212932), surfaceContainerHighest = Color(0xFF27313B), primaryContainer = Color(0xFF1F2D3A), onPrimaryContainer = BrandDark, secondary = BrandDark, secondaryContainer = Color(0xFF263B4D), onSecondaryContainer = Color(0xFFCFE6F7), outlineVariant = Color(0xFF2B343D))
+    else lightColorScheme(primary = Brand, onPrimary = Color.White, background = Color(0xFFF5F6F8), surface = Color.White, surfaceTint = Color.White, onSurface = Color(0xFF1C1E21), surfaceVariant = Color(0xFFF1F3F5), surfaceContainerLow = Color.White, surfaceContainer = Color.White, surfaceContainerHigh = Color.White, surfaceContainerHighest = Color.White, primaryContainer = Color(0xFFE8F0F6), onPrimaryContainer = Brand, secondary = Brand, secondaryContainer = Color(0xFFE3EEF7), onSecondaryContainer = Color(0xFF123F5E), outline = Color(0xFFC6CCD2), outlineVariant = Color(0xFFECEEF0))
     val base = Typography()
     MaterialTheme(
         colorScheme = scheme,

@@ -100,7 +100,7 @@ private fun Line() = HorizontalDivider(Modifier.padding(horizontal = 14.dp), col
  * right records more; with nothing recorded the whole row records.
  */
 @Composable
-private fun CategoryRow(title: String, sub: String?, value: String?, expanded: Boolean, onToggle: () -> Unit, action: String?, onAction: () -> Unit) {
+private fun CategoryRow(title: String, sub: String?, value: String?, expanded: Boolean, onToggle: () -> Unit, onAction: () -> Unit) {
     val has = sub != null
     val soft = MaterialTheme.colorScheme.onSurface.copy(alpha = .5f)
     Row(Modifier.fillMaxWidth().clickable(onClick = if (has) onToggle else onAction).heightIn(min = 64.dp).padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -112,8 +112,7 @@ private fun CategoryRow(title: String, sub: String?, value: String?, expanded: B
             if (sub != null) Muted(sub)
         }
         if (value != null) Text(value, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 10.dp))
-        if (action != null) TextButton(onClick = onAction) { Text(action, fontSize = 16.sp) }
-        else FilledTonalIconButton(onClick = onAction, modifier = Modifier.size(38.dp)) { Icon(Icons.Filled.Add, "记$title", modifier = Modifier.size(22.dp)) }
+        FilledTonalIconButton(onClick = onAction, modifier = Modifier.size(38.dp)) { Icon(Icons.Filled.Add, "记$title", modifier = Modifier.size(22.dp)) }
     }
 }
 
@@ -130,8 +129,8 @@ private fun Item(name: String, sub: String, value: String, onClick: () -> Unit) 
 private fun AttendanceRows(d: Day, expanded: Boolean, onToggle: () -> Unit, openList: () -> Unit) {
     val here = d.att.filter { it.factor > 0 }
     val half = here.count { it.factor < 1 }
-    val sub = if (d.att.isEmpty()) null else "到 ${here.size} 人" + if (half > 0) " · 半天 $half 人" else ""
-    CategoryRow("出勤", sub, if (d.att.isEmpty()) null else yuan(d.labor), expanded, onToggle, if (d.att.isEmpty()) "记出勤" else "修改", openList)
+    val sub = "到 ${here.size} 人" + if (half > 0) " · 半天 $half 人" else ""
+    CategoryRow("出勤", sub.takeIf { here.isNotEmpty() }, if (here.isEmpty()) "0 人" else yuan(d.labor), expanded, onToggle, openList)
     if (expanded) here.forEach { a -> Item(a.name, "", if (a.factor < 1) "半天" else "全天", openList) }
 }
 
@@ -188,7 +187,7 @@ private fun AttendanceDialog(vm: Vm, onDismiss: () -> Unit) {
 private fun EntryRows(d: Day, kind: String, expanded: Boolean, onToggle: () -> Unit, open: (Entry?) -> Unit) {
     val list = d.entries.filter { it.kind == kind }
     val sub = if (list.isEmpty()) null else if (kind == "fuel") "${list.size} 笔 · ${money(list.sumOf { it.qty ?: 0.0 })} 升" else "${list.size} 笔"
-    CategoryRow(KIND_NAME[kind]!!, sub, if (list.isNotEmpty()) yuan(list.sumOf { it.amount }) else null, expanded, onToggle, null) { open(null) }
+    CategoryRow(KIND_NAME[kind]!!, sub, if (list.isNotEmpty()) yuan(list.sumOf { it.amount }) else null, expanded, onToggle) { open(null) }
     if (expanded) list.forEach { e ->
         val name = if (kind == "other" || kind == "hired") e.note.ifBlank { KIND_NAME[kind]!! } else e.resourceName.ifBlank { e.note.ifBlank { KIND_NAME[kind]!! } }
         val detail = if (kind == "fuel") "${money(e.qty ?: 0.0)} 升 × ${money(e.price ?: 0.0)} 元" else if (kind != "other" && kind != "hired" && e.resourceName.isNotBlank()) e.note else ""
@@ -199,7 +198,7 @@ private fun EntryRows(d: Day, kind: String, expanded: Boolean, onToggle: () -> U
 @Composable
 private fun HaulRows(d: Day, expanded: Boolean, onToggle: () -> Unit, open: (Haul?) -> Unit) {
     val sub = if (d.hauls.isEmpty()) null else "${d.hauls.sumOf { it.trips }} 车"
-    CategoryRow("吨数", sub, if (d.hauls.isNotEmpty()) "${money(d.hauls.sumOf { it.tons })} 吨" else null, expanded, onToggle, null) { open(null) }
+    CategoryRow("吨数", sub, if (d.hauls.isNotEmpty()) "${money(d.hauls.sumOf { it.tons })} 吨" else null, expanded, onToggle) { open(null) }
     if (expanded) d.hauls.forEach { h ->
         val loads = h.note.split(",").map { it.trim() }.filter { it.isNotEmpty() }.takeIf { it.size == h.trips && it.size > 1 }?.joinToString(" + ", "（", "）") ?: ""
         Item(h.resourceName, "${h.trips} 车$loads" + if (h.driverName.isNotBlank()) " · 司机 ${h.driverName}" else "", "${money(h.tons)} 吨") { open(h) }
