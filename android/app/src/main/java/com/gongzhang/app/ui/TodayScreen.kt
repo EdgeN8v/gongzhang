@@ -89,16 +89,12 @@ fun TodayScreen(vm: Vm) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AttendanceCard(vm: Vm, d: Day, openList: () -> Unit) {
     val att = d.att
-    var one by remember(d.date) { mutableStateOf<Att?>(null) }
     SectionCard(1, "出勤", if (att.isNotEmpty()) yuan(d.labor) else null) {
         if (att.isEmpty()) {
-            Muted("还没记这一天的出勤。点开名单，没来的人取消勾选，再点确定。")
-            Spacer(Modifier.height(10.dp))
-            BigButton("✅ 记今天出勤（默认全部到）") { openList() }
+            BigButton("记出勤") { openList() }
         } else {
             val full = att.count { it.factor >= 1 }; val half = att.count { it.factor > 0 && it.factor < 1 }; val off = att.count { it.factor == 0.0 }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -108,39 +104,16 @@ private fun AttendanceCard(vm: Vm, d: Day, openList: () -> Unit) {
                 }
                 FilledTonalButton(onClick = openList, modifier = Modifier.heightIn(min = 48.dp)) { Text("修改名单", fontSize = 16.sp) }
             }
-            Muted("要改谁，直接点谁的名字。", Modifier.padding(top = 8.dp, bottom = 2.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                att.forEach { a ->
-                    FilterChip(
-                        selected = a.factor > 0, onClick = { one = a }, modifier = Modifier.heightIn(min = 44.dp),
-                        label = { Text(a.name + if (a.factor == 0.0) "（没来）" else if (a.factor < 1) "（半天）" else "", fontSize = 16.sp) },
-                    )
-                }
-            }
         }
-    }
-    one?.let { a ->
-        AlertDialog(
-            onDismissRequest = { one = null },
-            title = { Text("${a.name} · ${cnDate(d.date)}") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(1.0 to "全天", 0.5 to "半天", 0.0 to "没来").forEach { (f, label) ->
-                        BigButton((if (a.factor == f) "✓ " else "") + label, a.factor == f) { if (a.factor != f) vm.setAttendance(a, f); one = null }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { one = null }) { Text("取消", fontSize = 16.sp) } },
-        )
     }
 }
 
-/** Roll call: everybody who is on the payroll, ticked. Untick who did not come, tap 确定. */
+/** Roll call: everybody on the payroll, nobody ticked until recorded. Tick who came, tap 确定. */
 @Composable
 private fun AttendanceDialog(vm: Vm, onDismiss: () -> Unit) {
     val have = remember { vm.day.att.associateBy { it.resourceId } }
     val people = remember { vm.res.filter { !it.isVehicle && (it.active || have.containsKey(it.id)) } }
-    val states = remember { mutableStateMapOf<Int, Double>().also { m -> people.forEach { m[it.id] = have[it.id]?.factor ?: 1.0 } } }
+    val states = remember { mutableStateMapOf<Int, Double>().also { m -> people.forEach { m[it.id] = have[it.id]?.factor ?: 0.0 } } }
     val groups = remember { people.groupBy { it.category.ifBlank { if (it.isVehicle) "车辆" else "其他" } } }
     val here = states.values.count { it > 0 }
 
@@ -150,7 +123,7 @@ private fun AttendanceDialog(vm: Vm, onDismiss: () -> Unit) {
                 Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("${cnDate(vm.date)} 出勤", style = MaterialTheme.typography.titleMedium)
-                        Muted("到 $here / 共 ${people.size}，没来的取消勾选")
+                        Muted("到 $here / 共 ${people.size}，来的打勾")
                     }
                     TextButton(onClick = { people.forEach { states[it.id] = 1.0 } }) { Text("全部勾选", fontSize = 15.sp) }
                 }
