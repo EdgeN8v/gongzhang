@@ -35,6 +35,9 @@ import com.gongzhang.app.data.*
 /** The three figures of a fuel line, each can be left out. 单价 and 金额 are money, so 带上金额 off hides them too. */
 private val FUEL_OPTS = listOf("qty" to "升数", "price" to "每升单价", "amt" to "金额")
 
+/** Names of who came (absent people are never listed); half-day people are marked. */
+private fun presentNames(d: Day) = d.att.filter { it.factor > 0 }.joinToString("、") { it.name + if (it.factor < 1) "（半天）" else "" }
+
 private val PARTS = listOf("att" to "出勤", "fuel" to "加油", "haul" to "吨数", "repair" to "维修费", "hired" to "外雇车", "other" to "其他费用", "overtime" to "加班费")
 
 private fun hasPart(d: Day, key: String) = when (key) {
@@ -44,7 +47,7 @@ private fun hasPart(d: Day, key: String) = when (key) {
 }
 
 /** The day as plain text in the layout the handwritten note uses: date, then numbered sections. 带金额 off leaves the money out. */
-fun dayText(d: Day, parts: Set<String>, withMoney: Boolean, fuel: Set<String> = setOf("qty", "price", "amt")): String = buildString {
+fun dayText(d: Day, parts: Set<String>, withMoney: Boolean, fuel: Set<String> = setOf("qty", "price", "amt"), names: Boolean = true): String = buildString {
     append(cnDate(d.date))
     var n = 0
     fun head(name: String) { n++; append("\n$n、$name：") }
@@ -53,11 +56,8 @@ fun dayText(d: Day, parts: Set<String>, withMoney: Boolean, fuel: Set<String> = 
         head(name)
         when (key) {
             "att" -> {
-                val half = d.att.filter { it.factor > 0 && it.factor < 1 }
-                val off = d.att.filter { it.factor == 0.0 }
                 append("到 ${d.att.count { it.factor > 0 }} 人")
-                if (half.isNotEmpty()) append("\n半天：" + half.joinToString("、") { it.name })
-                if (off.isNotEmpty()) append("\n没来：" + off.joinToString("、") { it.name })
+                if (names && d.att.any { it.factor > 0 }) append("\n" + presentNames(d))
                 if (withMoney) append("\n工资 ${money(d.labor)} 元")
             }
             "haul" -> {
@@ -96,7 +96,7 @@ fun dayText(d: Day, parts: Set<String>, withMoney: Boolean, fuel: Set<String> = 
  */
 private class Cell(val num: String, val unit: String, val numW: Float = 240f)
 
-private fun renderDay(d: Day, parts: Set<String>, withMoney: Boolean, fuel: Set<String>): Bitmap {
+private fun renderDay(d: Day, parts: Set<String>, withMoney: Boolean, fuel: Set<String>, names: Boolean): Bitmap {
     val w = 1560
     val pad = 80f
     val ink = 0xFF1A1A1A.toInt()
@@ -160,10 +160,7 @@ private fun renderDay(d: Day, parts: Set<String>, withMoney: Boolean, fuel: Set<
             when (key) {
                 "att" -> {
                     row("到 ${d.att.count { it.factor > 0 }} 人" + if (withMoney) "，工资" else "", if (withMoney) listOf(Cell(money(d.labor), "元")) else emptyList())
-                    val half = d.att.filter { it.factor > 0 && it.factor < 1 }
-                    val off = d.att.filter { it.factor == 0.0 }
-                    if (half.isNotEmpty()) row("半天：" + half.joinToString("、") { it.name })
-                    if (off.isNotEmpty()) row("没来：" + off.joinToString("、") { it.name })
+                    if (names && d.att.any { it.factor > 0 }) row(presentNames(d))
                 }
                 "haul" -> {
                     d.hauls.forEach { h -> row(h.resourceName + if (h.driverName.isNotBlank()) "（${h.driverName}）" else "", listOf(Cell(money(h.tons), "吨", 220f), Cell("${h.trips}", "车", 60f))) }
@@ -220,12 +217,13 @@ fun ShareDayDialog(vm: Vm, onDismiss: () -> Unit) {
     val prefs = remember { context.getSharedPreferences("share", Context.MODE_PRIVATE) }
     val all = PARTS.map { it.first } + "total"
     val picked = remember {
-        mutableStateMapOf<String, Boolean>().also { m -> (all + FUEL_OPTS.map { "fuel.${it.first}" }).forEach { m[it] = prefs.getBoolean(it, true) } }
+        mutableStateMapOf<String, Boolean>().also { m -> (all + "att.names" + FUEL_OPTS.map { "fuel.${it.first}" }).forEach { m[it] = prefs.getBoolean(it, true) } }
     }
     var withMoney by remember { mutableStateOf(prefs.getBoolean("money", true)) }
     val parts = all.filter { picked[it] == true && (it == "total" || hasPart(d, it)) }.toSet()
     val fuelOpts = FUEL_OPTS.map { it.first }.filter { picked["fuel.$it"] == true }.toSet()
-    val image = remember(d, parts, withMoney, fuelOpts) { renderDay(d, parts, withMoney, fuelOpts) }
+    val names = picked["att.names"] == true
+    val image = remember(d, parts, withMoney, fuelOpts, names) { renderDay(d, parts, withMoney, fuelOpts, names) }
 
     fun remember() = prefs.edit().apply { picked.forEach { (k, v) -> putBoolean(k, v) }; putBoolean("money", withMoney) }.apply()
 
@@ -237,6 +235,7 @@ fun ShareDayDialog(vm: Vm, onDismiss: () -> Unit) {
                 Muted("勾上要发的内容；没记的项目不会发。")
                 PARTS.filter { hasPart(d, it.first) }.forEach { (key, name) ->
                     TickRow(name, picked[key] == true) { picked[key] = it }
+                    if (key == "att" && picked["att"] == true) TickRow("来的人名单", names, indent = 36.dp, small = true) { picked["att.names"] = it }
                     if (key == "fuel" && picked["fuel"] == true) FUEL_OPTS.forEach { (k, label) ->
                         val needMoney = k != "qty"
                         TickRow(label, picked["fuel.$k"] == true && (!needMoney || withMoney), enabled = !needMoney || withMoney, indent = 36.dp, small = true) { picked["fuel.$k"] = it }
@@ -273,7 +272,7 @@ fun ShareDayDialog(vm: Vm, onDismiss: () -> Unit) {
             Row {
                 TextButton(onClick = {
                     remember()
-                    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("工账", dayText(d, parts, withMoney, fuelOpts)))
+                    (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("工账", dayText(d, parts, withMoney, fuelOpts, names)))
                     vm.message = "文字已复制，去微信里粘贴"
                     onDismiss()
                 }) { Text("复制文字", fontSize = 16.sp) }

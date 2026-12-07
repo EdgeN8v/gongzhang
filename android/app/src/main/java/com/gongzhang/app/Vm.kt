@@ -139,7 +139,7 @@ class Vm(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             syncing = true
             try {
-                Prefs.setServer(ctx, server)
+                Prefs.setServer(ctx, server); Api.forget(ctx)
                 val o = Api.obj(ctx, "POST", "/login", JSONObject().put("username", username.trim()).put("password", password))
                 Prefs.setLogin(ctx, o.getString("token"), o.getString("username"))
                 user = o.getString("username"); loggedIn = true; tab = 0
@@ -176,17 +176,6 @@ class Vm(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- 出勤
-
-    fun confirmDay(fromPrev: Boolean) {
-        val have = replica.att.filter { it.date == date }.map { it.resourceId }.toSet()
-        val prevDate = if (fromPrev) replica.att.filter { it.date < date }.maxOfOrNull { it.date } else null
-        val template = prevDate?.let { d -> replica.att.filter { it.date == d }.associateBy { it.resourceId } }.orEmpty()
-        val ops = replica.res.filter { it.active && !it.isVehicle && it.id !in have && (template.isEmpty() || it.id in template) }.map {
-            val t = template[it.id]
-            Ops.att(date, it.id, t?.factor ?: 1.0, t?.rate ?: it.rate)
-        }
-        if (ops.isNotEmpty()) change(*ops.toTypedArray())
-    }
 
     /** The roll-call list: factor per person (1 = whole day, 0.5 = half, 0 = absent). Only people whose state changed are queued. */
     fun saveAttendance(states: Map<Int, Double>) {
